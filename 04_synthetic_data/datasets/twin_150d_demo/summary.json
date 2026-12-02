@@ -1,0 +1,79 @@
+{
+ "period": "2027-01-01 00:00 to 2027-05-31 00:00",
+ "days": 150,
+ "minutes": 216000,
+ "availability_target_pct": 98.3,
+ "availability_pct": 98.258,
+ "order": "SU HS PL RP HS PL RP HS CS HS PL RP HS PL RP",
+ "minutes_per_stage": {
+  "Heat-up air": 533,
+  "Heat-up N₂+H₂": 923,
+  "Fuel switch": 37883,
+  "Part load": 162354,
+  "Rated power": 12000,
+  "Air-flow cooling": 2174,
+  "Shutdown": 133
+ },
+ "part_loads": 4,
+ "rated_powers": 4,
+ "rated_hours": 50,
+ "rated_stack_max_C": 702.8,
+ "eta_part_load_pct": 35,
+ "eta_rated_pct": 48.4,
+ "sensors": 120,
+ "hot_standbys": 5,
+ "cold_shutdowns": 1,
+ "shutdowns": 1,
+ "trips": 0,
+ "first_stage": "Heat-up air",
+ "last_stage": "Rated power",
+ "startup_min": 735,
+ "folder": "twin_150d_demo",
+ "seed": 0,
+ "command": "node twin_dataset.js --days 150 --start 2027-01-01 --availability 98.3 --part-loads 4 --cold-shutdowns 1 --rated-powers 4 --rated-hours 50 --rated-day 40 --cold-stop-day 75 --overload --cycling-day 90 --end-running --seed 0 --out twin_150d_demo",
+ "faults": {
+  "overload_first_min": 58318,
+  "overload_last_min": 59041,
+  "overload_minutes_at_A": 720,
+  "overload_A": 33,
+  "cold_stop_min": [
+   108000
+  ],
+  "cycling_from_min": 129600
+ },
+ "trip_limits": {
+  "TIRZ_8_1_1": 1050,
+  "TIRZ_8_1_3": 720,
+  "TIRZ_8_1_9": 930,
+  "TIRZ_8_1_10": 300,
+  "TIRZ_8_2_1": 950,
+  "TIRZ_8_2_2": 950,
+  "TIRZ_8_2_3": 950,
+  "TIRZ_8_2_4": 950,
+  "TIRZ_8_2_5": 860
+ },
+ "operating_settings": {
+  "Part load": {
+   "current_A_per_string": 6.4,
+   "air_ln_min": 10000,
+   "natural_gas_ln_min": 70,
+   "pox_air_ln_min": 311.9,
+   "air_heater_C": 580
+  },
+  "Rated power": {
+   "current_A_per_string": 30,
+   "air_ln_min": 10000,
+   "natural_gas_ln_min": 180.207,
+   "pox_air_ln_min": 202.3,
+   "air_heater_C": 300
+  }
+ },
+ "cell_side": {
+  "model": "nest-soc 0.3.0 (the D-045 fleet's copy); sofc_datagen fleet2-realism-0.5.0-84-g813645b-dirty",
+  "command": [
+   "python studies/runs/s47_held_current_ageing.py --fraction 0.80 --t-limit 1000000",
+   "python studies/exports/poc_demo_join.py --twin datasets/twin_150d_demo"
+  ],
+  "seed": 20261202
+ }
+}

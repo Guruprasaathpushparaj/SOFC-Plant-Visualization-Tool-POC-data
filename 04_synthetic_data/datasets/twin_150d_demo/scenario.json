@@ -1,0 +1,159 @@
+{
+ "origin": "simulated",
+ "note": "The plant run is simulated by the POC 2D plant twin (headless, 150 days, three deliberate faults); stack voltages and forecasts come from the NEST cell model.",
+ "age_zero_minute": 8859,
+ "scenarios": [
+  {
+   "id": "baseline",
+   "label": "Baseline",
+   "anchor_minute": 43200,
+   "anchor_age_h": 572.35
+  },
+  {
+   "id": "after_cold_stop",
+   "label": "After the failed cold stop",
+   "anchor_minute": 111090,
+   "anchor_age_h": 1703.85
+  },
+  {
+   "id": "load_cycling",
+   "label": "Load cycling drift visible",
+   "anchor_minute": 187200,
+   "anchor_age_h": 2972.35
+  }
+ ],
+ "faults": [
+  {
+   "type": "overload_spell",
+   "stacks": [
+    "s1k1",
+    "s1k2",
+    "s1k3",
+    "s1k4"
+   ],
+   "start_minute": 58318,
+   "end_minute": 59041,
+   "signals": {
+    "I_stack_s1_A": "33 A"
+   }
+  },
+  {
+   "type": "failed_cold_stop_reoxidation",
+   "stacks": [
+    "s3k2"
+   ],
+   "start_minute": 108000,
+   "end_minute": null,
+   "signals": {
+    "V_stack_s3k2_V": "lasting step"
+   }
+  },
+  {
+   "type": "fast_load_cycling",
+   "stacks": [
+    "s2k1",
+    "s2k2",
+    "s2k3",
+    "s2k4"
+   ],
+   "start_minute": 129600,
+   "end_minute": 215999,
+   "signals": {
+    "I_stack_s2_A": "3 A/min triangle"
+   }
+  }
+ ],
+ "expected_crossings": [
+  {
+   "limit": "stack-current",
+   "value": 30,
+   "unit": "A",
+   "first_minute": 58318
+  },
+  {
+   "limit": "current-ramp",
+   "value": 1,
+   "unit": "A/min",
+   "first_minute": 129600
+  }
+ ],
+ "degradation_model": {
+  "name": "NEST cells with SOCRATES fault sizes",
+  "version": "nest-soc 0.3.0 (the D-045 fleet's copy); sofc_datagen fleet2-realism-0.5.0-84-g813645b-dirty",
+  "level": "cell",
+  "cells_per_stack": 119,
+  "stack_rule": "sum of cells; first cell ends the stack",
+  "normal_rate_pct_per_kh": {
+   "6.4 A": 0.158,
+   "30 A": 0.706
+  },
+  "parameters": {
+   "baseline": "normal ageing only: NEST curves at 6.4 A / 680 degC and 30 A / 689 degC joined on the loss fraction, linear in current",
+   "overload_spell": {
+    "loss_pct": 3.2,
+    "t_rise_C": 26.0
+   },
+   "failed_cold_stop_reoxidation": {
+    "damaged_cells": 24,
+    "stack_mean_step_pct": 0.8,
+    "rate_before_pct_per_kh": 0.42,
+    "rate_after_pct_per_kh": 0.44
+   },
+   "fast_load_cycling": {
+    "drift_pct_per_kh_load": 2.66
+   },
+   "end_of_life": "80 % of each cell's BoL voltage at 30 A"
+  }
+ },
+ "operating_settings": {
+  "part_load": {
+   "current_A_per_string": 6.4,
+   "air_ln_min": 10000,
+   "natural_gas_ln_min": 70,
+   "pox_air_ln_min": 311.9,
+   "air_heater_C": 580
+  },
+  "rated_power": {
+   "current_A_per_string": 30,
+   "air_ln_min": 10000,
+   "natural_gas_ln_min": 180.207,
+   "pox_air_ln_min": 202.3,
+   "air_heater_C": 300
+  }
+ },
+ "cell_layout": {
+  "fleet_layout_file": "stack_layout.csv",
+  "fleet_revision": "D-045 Elcogen stack fleet (run from 539e05b); stack_layout.csv sha256 729937c05b031b9c",
+  "seed": 20261202,
+  "plant_to_fleet_stack": {
+   "s1k1": "10",
+   "s1k2": "13",
+   "s1k3": "11",
+   "s1k4": "18",
+   "s2k1": "5",
+   "s2k2": "3",
+   "s2k3": "7",
+   "s2k4": "16",
+   "s3k1": "2",
+   "s3k2": "19",
+   "s3k3": "12",
+   "s3k4": "1",
+   "s4k1": "6",
+   "s4k2": "4",
+   "s4k3": "15",
+   "s4k4": "20",
+   "s5k1": "9",
+   "s5k2": "17",
+   "s5k3": "8",
+   "s5k4": "14"
+  }
+ },
+ "decisions": {
+  "D1": "default accepted; the cycling loss is the same on every cell (the end-cell effect is not modelled)",
+  "D2": "default accepted: NEST constant-current curves at 6.4 A and 30 A joined in the plant's order on the loss reached so far, linear in current between them, 30 A above, 6.4 A below, nothing at 0 A; normal rate to 80 % (median of 32 cells) 0.158 %/1,000 h at 6.4 A and 0.706 %/1,000 h at 30 A; the SOCRATES 0.42 %/1,000 h was not used",
+  "D3": "default accepted (POC twin settings in operating_settings); the NEST curves are aged at 680 and 689 degC",
+  "D4": "default accepted: no per-stack temperature columns; T_cell_max_C in cell_trajectory carries the overload",
+  "D5": "default accepted; the actual minutes are in faults",
+  "D6": "default accepted: stack_layout.csv fleet stacks on plant stacks by seed 20261202; stack = sum of its 119 cells; first cell ends it"
+ }
+}

@@ -29,6 +29,33 @@ Saved datasets (with `preview.json`) are listed and can be reopened.
 → `datasets/twin_<days>d_<availability>pct_<P>pl_<C>cs/` (`sofc_twin_dataset.csv.gz`: one row per minute, the twin's "Save data" columns + `timestamp`;
 `events.csv`; `summary.json`; `preview.json` for the app). About 40 s per 6 months.
 
+**Steady run (2026-11-24, command line only):** `node twin_dataset.js --steady-hours 41162 [--start 2027-01-01] [--out folder]`
+→ `datasets/twin_steady_<hours>h/`: start up → 1 h hot standby → exactly that many hours of part load → 1 h hot standby →
+shut down; the file ends at plant off. The block options (days, availability, counts, rated power) are ignored.
+41,162 h = longest cell life in the Elcogen stack data (see `datasets/README.md`).
+
+**Fault / demo options (2026-12-02, command line only, all off by default):** for the demo dataset in Nick's spec
+(26 Nov 2026). Days count from 0 (day d starts at minute d × 1440).
+- `--rated-day D`: the rated spell nearest day D starts at the start of day D.
+- `--cold-stop-day D`: the cold shutdown nearest day D starts at the start of day D; after its restart, 1 h hot standby, then part load.
+- `--overload`: string 1 at 33 A for 720 min, 12 h into the `--rated-day` spell (31, 32, 33 … 33, 32, 31 A: 1 A/min both ways).
+- `--cycling-day D`: from day D to the end, string 2 runs a triangle 6.4 ↔ 30 A at 3 A/min whenever the plant is in part
+  load or rated power; at 0 A stages it follows the plant.
+- `--end-running`: no last hot standby and no final shutdown; the record ends in the last part load / rated power. All
+  not-available time beyond the minimum goes to the cold shutdown stay, so the availability is close to, not exactly, the target.
+- `--seed N`: written to `summary.json` only (the generator draws no random numbers).
+
+With a day option or `--end-running`, part loads and hot standbys share the time between the fixed minutes by weight.
+Every dataset now also has `I_stack_s1_A` … `I_stack_s5_A` (each string's current, = its `rCurrMonitor`) and
+`alarm_code` (names from the twin's TRIP list whose trip value the reading reaches, `;`-joined; empty otherwise; the twin
+never trips by itself). `summary.json` adds `seed`, `command`, `faults`, `trip_limits` and `operating_settings`.
+`node scenario_poc.js datasets/<folder>` runs Nick's acceptance checks on a fault dataset and writes its `scenario_poc.json`.
+Twin v3.7 ramps every current change at 1 A/min, so string currents no longer jump at stage changes. Rated power → hot
+standby keeps the rated settings until every string is at 0 A (≤ 30 min), then the hot-standby settings; this avoids a
+≈702 °C overshoot in hot standby.
+
+**Finished datasets on SharePoint:** links at the top of `datasets/README.md`.
+
 **v2.6 (2026-11-09):** the data has the twin v3.5 efficiency columns (`eta_module_pct`, `eta_string1..5_pct`; gross DC,
 gas split 1/5 per string). `summary.json` adds `eta_part_load_pct` / `eta_rated_pct` (median module efficiency) and `sensors`
 (column count); the app shows them as an Efficiency tile. Datasets made before v2.6 have no efficiency columns.

@@ -69,8 +69,7 @@
   // Part load check (2026-11-04) on the 10 plant part-load runs (8–44 min, plant knobs in): mean stack miss 4.2 °C.
   // The plant's air heater stays on in fuel switch and part load and holds the air-in at its target (580 / 600 °C),
   // also when the recuperator delivers hotter air (heater on: air-in − target median 0 K): the 3-way valve TWV-CA mixes in bypass air.
-  const SP_FS = 580,
-    SP_PL = 600; // plant median air-heater targets (ct_TIRC_206_SP) in fuel switch / part load
+  const SP_FS = 580; // plant median air-heater target (ct_TIRC_206_SP) in fuel switch (part load: 600, replaced in v3.6, SP_LOAD)
   // Stack keeper (twin only): the plant never ran part load longer than 44 min, so its own way of holding the stack is not in the data.
   // When on, above KEEP it raises the cathode air (+200 ln/min per min) to 10000, then lowers the air-heater target (−5 °C per min, min 500);
   // below KEEP−5 it hands back (target, then air) to the settings it started from. 660 keeps the safety TC under ~700 (trip 720).
@@ -99,7 +98,7 @@
   // sensors' rated values from the part-load extrapolation (data/sensors.js "rated" = sensor_extrapolation.csv use_rated,
   // 52 kW: NG 180 ln/min by Faraday at the fuel-use trend, POx 202 ln/min on its best-fitting curve). Cells then average
   // 0.73 V (weakest string 0.67 V), around the plant's 0.72 V minimum-cell limit: the twin does not act on it.
-  // Air 10000 (plant max; the extrapolation asks more, past the blower), air heater as part load. Rated power holds until a button is pressed (user, 2026-11-06), and the
+  // Air 10000 (plant max; the extrapolation asks more, past the blower), air heater 300 °C (v3.6, below). Rated power holds until a button is pressed (user, 2026-11-06), and the
   // twin changes nothing by temperature there: no stack keeper, no automatic 720 °C trip. The heat balance runs as fitted, so
   // the stack goes where the physics takes it.
   // The stage reads Rated power above the plant's highest part-load current (16.2 A).
@@ -115,6 +114,18 @@
     14: RATED_V("ct_FIRC_14_PV_ProcessValue"),
     I: 30,
   };
+  // Temperature setting (v3.6, user decision 2026-12-01). On plant settings the stack settled at 758 °C in part load (air 9000,
+  // NG 137, air heater 600 °C) and reached 984 °C at rated power (air heater 600 °C). Both now run fixed settings that hold the
+  // stack at or below 700 °C; nothing reacts to temperature. MODEL EXTRAPOLATION: the plant never ran them (part load ≤ 44 min).
+  //   Part load: air 10000 (blower max), NG 70 ln/min, air heater 580 °C → stack ≈680 °C.
+  //   Rated power: air 10000, NG 180 kept (≈69 % fuel use; Faraday floor at 30 A is 124), air heater 300 °C (the plant's own
+  //   cold-start target) → stack ≈689 °C. At 10000 air and 30 A the heat balance needs an air-in near 310 °C for 700 °C.
+  FLOWS["Part load"] = { ...FLOWS["Part load"], air: AIR_MAX, 14: 70 };
+  const SP_LOAD = { "Part load": 580, "Rated power": 300 };
+  // Per-string current (v3.7): the knob and the stage buttons set S.I, the current asked of all five strings. Each string's
+  // current S.Is[k] follows it at most I_RAMP A per minute (Elcogen ramp limit); no natural gas (trip, emergency stop,
+  // shut down) cuts it at once. S.Ifix[k] sets one string's current directly (dataset generator fault runs only).
+  const I_RAMP = 1;
   const S = {
     t: 0,
     T: T_AMB,
@@ -127,6 +138,8 @@
     h2: 0,
     ng: 0,
     I: 0,
+    Is: [0, 0, 0, 0, 0],
+    Ifix: [],
     heaters: false,
     target: 500,
     fgAuto: true,
@@ -142,7 +155,8 @@
   const ngOn = (s) => s.ng > NG_ON,
     fgOn = (s) => s.n2 > N2_ON && s.h2 > H2_ON,
     heatOn = (s) => s.heaters && s.trip <= 0,
-    loadOn = (s) => ngOn(s) && s.I >= I_POWER;
+    loadOn = (s) => ngOn(s) && s.I >= I_POWER,
+    iWant = (s) => (loadOn(s) ? s.I : 0); // string current the stage asks for
   // EAPH inlet = air leaving the recuperators (fitted 2026-11-04 on the 39 days, 8 replay stretches held out:
   // inlet TIR 2.05 miss 23.5 → 12.6 °C). It follows 25 + e·(T − 25) with a 32-min lag (e 0.85 at 6000 → 0.87 at 9000 ln/min;
   // the recuperators are heavy, so they lag the stack while it warms or cools), plus a gas gain of 0.85 °C per ln/min natural gas
@@ -211,7 +225,7 @@
       a * (g > 0 ? K_UP : K_DOWN) * g +
       (heatOn(s) ? Q_HEAT : 0) +
       (ngOn(s) ? Q_NG * s.ng : 0) +
-      (loadOn(s) ? Q_PER_A * s.I : 0) -
+      (Q_PER_A * s.Is.reduce((a, b) => a + b, 0)) / 5 - // Q_PER_A is per A per string
       LOSS * (s.T - T_AMB)
     );
   }
@@ -339,6 +353,11 @@
     const h = 1 / 60;
     keep(s);
     applyRules(s);
+    s.Is = s.Is.map((x, k) =>
+      !ngOn(s)
+        ? 0
+        : (s.Ifix[k] ?? x + Math.max(-I_RAMP, Math.min(I_RAMP, iWant(s) - x))),
+    );
     followRec(s, h);
     followTin(s, h);
     if (!s.plantCool || !freeCooling(s))
@@ -483,12 +502,12 @@
       pox: f[12],
       I: f.I,
       heaters: true,
-      target: SP_PL,
+      target: SP_LOAD[n],
       kept: false,
     });
   }
   const loadMsg = (n) =>
-    `${nm(n)}: air ${F(n).air | 0}, NG ${F(n)[14] | 0}, POx ${F(n)[12] | 0} ln/min, ${F(n).I} A per string, air heater ${SP_PL} °C.` +
+    `${nm(n)}: air ${F(n).air | 0}, NG ${F(n)[14] | 0}, POx ${F(n)[12] | 0} ln/min, ${F(n).I} A per string, air heater ${SP_LOAD[n]} °C (twin setting for a stack ≤ 700 °C, model extrapolation).` +
     (n === "Rated power"
       ? " Holds until a button is pressed (then hot standby); nothing changes by temperature (no keeper, no automatic trip). No plant data at this power (52 kW): readings are rated values extrapolated from part load (best-fitting curve per sensor), string voltage from the current, stack from the heat balance."
       : "");
@@ -1382,8 +1401,7 @@
   ];
   Object.assign(KNOB, CALC);
   for (let i = 1; i <= 5; i++)
-    KNOB[`PLC_hostSetp_ctrl_ctEIRC4${i}_rCurrMonitor`] = (s) =>
-      loadOn(s) ? s.I : 0;
+    KNOB[`PLC_hostSetp_ctrl_ctEIRC4${i}_rCurrMonitor`] = (s) => s.Is[i - 1];
   const TRIP = {
     TIRZ_8_1_1: 1050,
     TIRZ_8_1_3: 720,
@@ -1417,10 +1435,13 @@
     [482.52, -5.476],
     [477.36, -3.809],
     [501.16, -4.746],
-  ].forEach(([v0, b], k) => (VI[STR[k][1]] = (I) => v0 + b * I));
+  ].forEach(([v0, b], k) => (VI[STR[k][1]] = { k, v0, b }));
+  // v3.7: a string voltage follows its own string current. Rated power: on the V–I line. Other stages: the look-up (made at
+  // the current the stage asks for) moved along the line's slope by the string's ramp or fault current (0 once settled).
   function reading(r, st) {
-    if (st === "Rated power" && VI[r.col])
-      return { v: VI[r.col](S.I), f: r.fits[st] };
+    const vi = VI[r.col];
+    if (st === "Rated power" && vi)
+      return { v: vi.v0 + vi.b * S.Is[vi.k], f: r.fits[st] };
     const f = r.fits[st];
     if (KNOB[r.col]) return { v: KNOB[r.col](S), f, knob: true };
     if (st === "Rated power" && r.rated && r.col !== STACK_SAFETY)
@@ -1428,7 +1449,12 @@
     if (!f) return { v: null, f: null };
     const [a, b, p2, , , , p98] = f,
       hi = r.col === STACK_SAFETY ? Infinity : p98; // the safety TC follows the twin stack past the plant's hottest reading
-    return { v: Math.min(hi, Math.max(p2, a + b * S.T)), f };
+    return {
+      v:
+        Math.min(hi, Math.max(p2, a + b * S.T)) +
+        (vi ? vi.b * (S.Is[vi.k] - iWant(S)) : 0),
+      f,
+    };
   }
   const byCol = {};
   Object.values(DATA.components)

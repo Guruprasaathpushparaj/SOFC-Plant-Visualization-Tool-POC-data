@@ -4,10 +4,33 @@ Each folder is **one made-up plant run** from the 2D twin, run without its windo
 dataset app `../dataset_app.bat`). One row per minute. The data is smooth (no sensor noise) and is twin physics, not
 plant data.
 
-## The three runs
+## Temperature setting (twin v3.6, 2026-12-01): model extrapolation
+
+New runs use fixed twin settings that keep the stack at or below 700 °C:
+
+| Stage | Air (ln/min) | Air heater target | Natural gas (ln/min) | Stack |
+|---|---|---|---|---|
+| Part load (6.4 A) | 10,000 | 580 °C | 70 | ≈680 °C (was 758 °C) |
+| Rated power (30 A) | 10,000 | 300 °C | 180 | ≈689 °C (was up to 984 °C) |
+
+Both are **model extrapolation**: the plant never ran these settings, so the temperatures come from the twin's fitted
+heat balance, not from plant data. Details in `../../05_twin_2d/README.md` (version 3.6).
+
+**The 181-day runs and the steady run below were made before this change (twin v3.5)** and still have the old temperatures. Run them again to
+get the new settings.
+
+## Where to find the data (SharePoint)
+
+| Data | SharePoint folder |
+|---|---|
+| POC synthetic data (the twin runs below) | [04_synthetic_data/datasets](https://hdhyundaierc.sharepoint.com/sites/Students/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FStudents%2FShared%20Documents%2FGeneral%2FGuru%2F000%5FProjects%2F02%5FVisualization%20data%2F04%5Fsynthetic%5Fdata%2Fdatasets&p=true&ga=1) |
+| SOFC Elcogen stack data (NEST, see [Elcogen stack data](#elcogen-stack-data-nest)) | [07_stack data](https://hdhyundaierc.sharepoint.com/sites/Students/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FStudents%2FShared%20Documents%2FGeneral%2FGuru%2F000%5FProjects%2F02%5FVisualization%20data%2F07%5Fstack%20data&p=true&ga=1) |
+
+## The runs
 
 | Folder | Length | What happens | Rows |
 |---|---|---|---|
+| `twin_150d_demo` (twin v3.7, 2026-12-02) | 150 days | Demo run for Nick's spec: 4 part loads with 50 h rated spells, 1 short cold stop (day 75), ends while running; three deliberate faults (string 1 at 33 A, cold stop, string 2 load cycling from day 90). See its own `README.md` | 216,000 |
 | `twin_181d_85pct_4pl_1cs_4rp4h` | 181 days | 4 part loads, each going up to rated power for 4 h; 1 cold shutdown; availability 85 % | 260,640 |
 | `twin_181d_85pct_4pl_1cs_4rp50h` | 181 days | the same, with 50 h of rated power each time | 260,640 |
 | `twin_steady_41162h` | 1,717 days (4.7 years) | heat up → 1 h hot standby → **41,162 h of part load** → 1 h hot standby → air flow cooling → shutdown | 2,472,786 |
@@ -89,6 +112,27 @@ Period 1 Jan 2027 00:00 → 14 Sep 2031 05:06.
 - The stack safety thermocouple `TIRZ_8_1_3` reads 789 °C all through part load, above the plant's 720 °C limit
   (the twin never trips on temperature).
 - 23 MB compressed, about 2.4 GB once loaded in pandas: read it in parts if memory is short.
+
+---
+
+# Elcogen stack data (NEST)
+
+Stored in the SharePoint folder `07_stack data` (link at the top). The steady run takes only its part-load length from
+it; nothing else in the POC data comes from it.
+
+- **What it is:** simulated, not measured. The NEST cell model, calibrated to a measured Elcogen stack, ran 32 cells at
+  256 operating points (`S0000` … `S0255`). 20 stacks of 119 cells are put together from those 32 cells: the same
+  count as the POC module (5 strings × 4 stacks).
+- **Condition used:** `S0054` holds 0.248 A/cm² = 30 A per stack (121 cm² cells), the same current as the twin's rated
+  power. Stack about 752 °C.
+- **Longest cell life:** 41,162 h (cell 16) → length of the steady run's part load.
+- **Same 30 A, different power:** a NEST stack gives 111.6 V (20 stacks 67.2 kW); a POC twin stack gives 86.7 V
+  (52.0 kW). NEST's highest current is 73.6 A (142.6 kW for 20 stacks).
+- **Main files:** `stack_layout.csv` (which cell sits where), `stack_iv_summary.csv` and `stack_iv_curves.csv` (stack
+  voltage and power per operating point), `stack_elcogen.xlsx` (all 32 cells), `ageing_curves/` (cell voltage over
+  time), `MODEL.md` (the full model). `README.txt` in the folder explains every file.
+
+Explained in `06_deliverables/05_synthetic_data/poc-vs-nest-stack-data-explained.pdf`.
 
 ---
 

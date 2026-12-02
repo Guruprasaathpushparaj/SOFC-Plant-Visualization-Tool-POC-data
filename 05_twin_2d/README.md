@@ -1,5 +1,44 @@
 # SOFC Plant Descriptive Twin (2D, local)
 
+**Version 3.7 (2026-12-02)** – one current per string, and a current ramp (for the demo dataset in Nick's spec of 26 Nov 2026):
+- Each of the five strings now has its own current. The "Current per string" knob and the stage buttons still set all
+  five together, so the screen works as before. Only the dataset generator sets one string differently (its fault runs).
+- Every current change ramps at most 1 A per minute (Elcogen limit): 0 → 6.4 A takes 7 min, 6.4 → 30 A 24 min, 30 → 0 A
+  30 min. Everything else in a stage change (stage name, air, gas, air heater) still changes at the button press.
+  No natural gas (trip, emergency stop, shut down) cuts the current at once.
+- Uses of the current: the heat balance adds up the five strings; the string current readings (EIRC 4.1–4.5) show each
+  string's own current; a string voltage follows its own current (rated power: on the string V–I line; other stages: the
+  plant look-up moved along the same slope while the string current differs from what the stage asks for).
+- Side effect on screen: when rated power ends, the current needs 30 min to reach 0 A, while the hot-standby settings
+  (air 6,000, air heater 580 °C) already apply. The stack rises to about 702 °C and the safety thermocouple TIRZ 8.1.3
+  to about 728 °C for about an hour (trip 720 °C; the twin only warns).
+- The dataset generator avoids this (user decision, 2026-12-02): rated power → hot standby keeps the rated settings until
+  every string is at 0 A, then switches to the hot-standby settings. Hot standby then peaks at 689 °C (safety thermocouple
+  712 °C). The app itself still switches the settings at the button press.
+- The rated-power peak on entry is now 689.1 °C (was 690.5), because the current rises over 24 min.
+- Code: `I_RAMP`, `S.Is`, `S.Ifix` in `app.js`.
+
+**Version 3.6 (2026-12-01)** – temperature setting (user decision): part load and rated power now run fixed twin settings
+that keep the stack at or below 700 °C. **Both are model extrapolation.** The plant never ran these settings (its longest
+part load lasted 44 min), so the stack temperatures come from stretching the fitted heat balance, not from plant data.
+
+| Stage | Air (ln/min) | Air heater target | Natural gas (ln/min) | Current per string | Stack (v3.6) | Stack (v3.5) |
+|---|---|---|---|---|---|---|
+| Part load | 10,000 (blower max; plant 9,000) | 580 °C (plant 600) | 70 (plant 137) | 6.4 A | 680 °C | 758 °C |
+| Rated power | 10,000 | 300 °C (was 600) | 180 (unchanged) | 30 A | 689 °C (690.5 peak on entry) | 984 °C |
+
+- Hot standby is unchanged: air 6,000, air heater 580 °C, natural gas 80 → 673 °C.
+- At rated power the blower is already at its maximum, and 180 ln/min of gas is not far above the 124 ln/min that 30 A
+  uses up. That leaves the air-in temperature as the only setting that can cool the stack: 700 °C needs about 310 °C
+  or less. 300 °C is the plant's own air-heater target at the start of a cold start.
+- Side effects: part-load efficiency rises from about 18 % to 35 % (half the gas for the same 14.6 kW). The stack safety
+  thermocouple TIRZ 8.1.3 reads 702 °C in part load and 712 °C at rated power. Both are below its 720 °C trip, but within
+  the 40 K near-trip warning, so the reading shows red.
+- At rated power the air enters about 390 K colder than the stack. The plant has never run anything like this. The twin
+  has one stack temperature, so it cannot show the thermal stress this would cause.
+- The settings are fixed: nothing reacts to temperature, and the stack keeper stays off. Code: `FLOWS["Part load"]`
+  and `SP_LOAD` in `app.js`.
+
 **Version 3.5 (2026-11-09)** – efficiency readings (twin calculated sensors, also in Save data and generated datasets):
 **η** on the load bank = Σ P ÷ gas energy (FIRC 1.4 as pure CH4, 0.042943 kg/h per ln/min, LHV 50 MJ/kg; gross DC, blower
 and heaters not subtracted), **η 4.1–4.5** on each DC/DC box = string V × I ÷ ⅕ of the gas energy. There is one gas meter, so

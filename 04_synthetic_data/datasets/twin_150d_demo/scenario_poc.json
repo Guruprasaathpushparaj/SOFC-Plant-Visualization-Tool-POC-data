@@ -1,0 +1,96 @@
+{
+ "origin": "simulated",
+ "note": "The plant run is simulated by the POC 2D plant twin (headless, 150 days, three deliberate faults); stack voltages and forecasts come from the NEST cell model.",
+ "age_zero_minute": 8859,
+ "scenarios": [
+  {
+   "id": "baseline",
+   "label": "Baseline",
+   "anchor_minute": 43200,
+   "anchor_age_h": 572.35
+  },
+  {
+   "id": "after_cold_stop",
+   "label": "After the failed cold stop",
+   "anchor_minute": 111090,
+   "anchor_age_h": 1703.85
+  },
+  {
+   "id": "load_cycling",
+   "label": "Load cycling drift visible",
+   "anchor_minute": 187200,
+   "anchor_age_h": 2972.35
+  }
+ ],
+ "faults": [
+  {
+   "type": "overload_spell",
+   "stacks": [
+    "s1k1",
+    "s1k2",
+    "s1k3",
+    "s1k4"
+   ],
+   "start_minute": 58318,
+   "end_minute": 59041,
+   "signals": {
+    "I_stack_s1_A": "33 A"
+   }
+  },
+  {
+   "type": "failed_cold_stop_reoxidation",
+   "stacks": [
+    "s3k2"
+   ],
+   "start_minute": 108000,
+   "end_minute": null,
+   "signals": {
+    "V_stack_s3k2_V": "lasting step"
+   }
+  },
+  {
+   "type": "fast_load_cycling",
+   "stacks": [
+    "s2k1",
+    "s2k2",
+    "s2k3",
+    "s2k4"
+   ],
+   "start_minute": 129600,
+   "end_minute": 215999,
+   "signals": {
+    "I_stack_s2_A": "3 A/min triangle"
+   }
+  }
+ ],
+ "expected_crossings": [
+  {
+   "limit": "stack-current",
+   "value": 30,
+   "unit": "A",
+   "first_minute": 58318
+  },
+  {
+   "limit": "current-ramp",
+   "value": 1,
+   "unit": "A/min",
+   "first_minute": 129600
+  }
+ ],
+ "operating_settings": {
+  "part_load": {
+   "current_A_per_string": 6.4,
+   "air_ln_min": 10000,
+   "natural_gas_ln_min": 70,
+   "pox_air_ln_min": 311.9,
+   "air_heater_C": 580
+  },
+  "rated_power": {
+   "current_A_per_string": 30,
+   "air_ln_min": 10000,
+   "natural_gas_ln_min": 180.207,
+   "pox_air_ln_min": 202.3,
+   "air_heater_C": 300
+  }
+ }
+}
